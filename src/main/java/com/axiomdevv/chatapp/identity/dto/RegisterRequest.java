@@ -1,10 +1,9 @@
 package com.axiomdevv.chatapp.identity.dto;
 
 
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
+
+import java.nio.charset.StandardCharsets;
 
 public record RegisterRequest(@NotBlank
                               @Size(max = 50)
@@ -25,5 +24,10 @@ public record RegisterRequest(@NotBlank
                 "Username : " + username +
                 "  Email : " + email +
                 "  Password : " + "******" + " ]";
+    }
+
+    @AssertTrue(message = "Password is too long")
+    public boolean isPasswordWithinBcryptLimit(){
+        return password == null || password.getBytes(StandardCharsets.UTF_8).length <= 72;
     }
 }
