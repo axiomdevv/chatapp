@@ -1,5 +1,7 @@
 package com.axiomdevv.chatapp.identity;
 
+import com.axiomdevv.chatapp.identity.dto.LoginRequest;
+import com.axiomdevv.chatapp.identity.dto.LoginResponse;
 import com.axiomdevv.chatapp.identity.dto.RegisterRequest;
 import com.axiomdevv.chatapp.identity.dto.RegisterResponse;
 import jakarta.validation.Valid;
@@ -20,5 +22,10 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public RegisterResponse register(@Valid @RequestBody RegisterRequest request){
         return authService.register(request);
+    }
+
+    @PostMapping("/login")
+    public LoginResponse login(@Valid @RequestBody LoginRequest request){
+        return authService.login(request);
     }
 }

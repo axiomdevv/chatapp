@@ -30,11 +30,16 @@ public class GlobalExceptionHandler {
         Map<String,String> errors = new LinkedHashMap<>();
 
         for(FieldError error : ex.getBindingResult().getFieldErrors()){
-            errors.put(error.getField(),error.getDefaultMessage());
+            errors.putIfAbsent(error.getField(),error.getDefaultMessage());
         }
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Request validation failed.");
         problem.setProperty("errors" , errors);
         return problem;
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ProblemDetail handleInvalidCredential(InvalidCredentialsException ex){
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED , ex.getMessage());
     }
 }
