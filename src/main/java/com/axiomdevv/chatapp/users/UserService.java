@@ -3,6 +3,7 @@ package com.axiomdevv.chatapp.users;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -17,24 +18,26 @@ public class UserService {
 
     @Transactional
     public User createUser(String username , String email , String passwordHash){
-        if(userRepository.existsByUsername(username) ){
+        String normalizedEmail = email.toLowerCase(Locale.ROOT);
+
+        if(userRepository.existsByUsernameIgnoreCase(username) ){
             throw new UsernameTakenException(username);
         }
-        if (userRepository.existsByEmail(email)){
-            throw new EmailTakenException(email);
+        if (userRepository.existsByEmail(normalizedEmail)){
+            throw new EmailTakenException(normalizedEmail);
         }
 
-        return userRepository.saveAndFlush(new User(username,email,passwordHash));
+        return userRepository.saveAndFlush(new User(username,normalizedEmail,passwordHash));
     }
 
     @Transactional(readOnly = true)
     public Optional<User> findByUsername(String username){
-        return userRepository.findByUsername(username);
+        return userRepository.findByUsernameIgnoreCase(username);
     }
 
     @Transactional(readOnly = true)
     public Optional<User> findByEmail(String email){
-        return userRepository.findByEmail(email);
+        return userRepository.findByEmail(email.toLowerCase(Locale.ROOT));
     }
 
     @Transactional(readOnly = true)

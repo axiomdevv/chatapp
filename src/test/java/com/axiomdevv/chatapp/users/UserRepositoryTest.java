@@ -53,7 +53,7 @@ class UserRepositoryTest {
     public void shouldExistByUsername(){
         userRepository.save(new User(USERNAME,EMAIL,"hashedpass"));
 
-        boolean usernameExist = userRepository.existsByUsername(USERNAME);
+        boolean usernameExist = userRepository.existsByUsernameIgnoreCase(USERNAME);
         assertTrue(usernameExist);
     }
 
@@ -75,7 +75,7 @@ class UserRepositoryTest {
 
     @Test
     public void existsByUsername_returnsFalse_whenUsernameUnknown() {
-        boolean result = userRepository.existsByUsername("unknown");
+        boolean result = userRepository.existsByUsernameIgnoreCase("unknown");
         assertFalse(result);
     }
 
