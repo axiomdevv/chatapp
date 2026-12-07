@@ -37,6 +37,11 @@ public class UserService {
         return userRepository.findByEmail(email);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<User> findById(Long id){
+        return userRepository.findById(id);
+    }
+
 
 
 

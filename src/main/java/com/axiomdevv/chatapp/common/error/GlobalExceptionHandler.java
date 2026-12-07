@@ -42,4 +42,9 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleInvalidCredential(InvalidCredentialsException ex){
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED , ex.getMessage());
     }
+
+    @ExceptionHandler(NotFoundException.class)
+    public ProblemDetail handleNotFoundException(NotFoundException ex){
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
 }
