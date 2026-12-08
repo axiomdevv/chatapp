@@ -47,7 +47,6 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.email", is(EMAIL)))
                 .andExpect(jsonPath("$.password").doesNotExist())
                 .andExpect(jsonPath("$.passwordHashed").doesNotExist());
-
     }
 
     @Test
@@ -140,6 +139,34 @@ class AuthControllerTest {
         mockMvc.perform(get("/api/users/me")
                         .header("Authorization", "Bearer " + tamper(token)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // ---------- case policy ----------
+
+    @Test
+    void registerWithUsernameDifferingOnlyByCaseReturns409() throws Exception {
+        register("Naystar", EMAIL, PASSWORD);
+
+        register("naystar", "other@example.com", PASSWORD)
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void registerStoresEmailLowercase() throws Exception {
+        register(USERNAME, "Naystar@Example.COM", PASSWORD)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email", is("naystar@example.com")));
+    }
+
+    @Test
+    void loginIgnoresUsernameCaseAndMeShowsOriginalCase() throws Exception {
+        register("Naystar", EMAIL, PASSWORD);
+        String token = loginAndGetToken("NAYSTAR", PASSWORD);
+
+        mockMvc.perform(get("/api/users/me")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username", is("Naystar")));
     }
 
     // ---------- helpers ----------
