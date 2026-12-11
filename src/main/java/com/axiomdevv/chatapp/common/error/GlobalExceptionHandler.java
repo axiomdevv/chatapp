@@ -65,4 +65,9 @@ public class GlobalExceptionHandler {
         problemDetail.setProperty("errors" , errors);
         return problemDetail;
     }
+
+    @ExceptionHandler(BadRequestException.class)
+    public ProblemDetail handleBadRequestException(BadRequestException ex){
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,ex.getMessage());
+    }
 }
