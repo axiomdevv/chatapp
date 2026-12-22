@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 interface ConversationMemberRepository extends JpaRepository<ConversationMember , ConversationMemberId> {
@@ -33,4 +34,11 @@ interface ConversationMemberRepository extends JpaRepository<ConversationMember 
 
     )
     Optional<Long> findSharedConversationId(@Param("type") ConversationType type , @Param("user1") Long userId1 , @Param("user2") Long userId2);
+
+
+    List<ConversationMember> findByIdUserId(Long userId);
+
+    List<ConversationMember> findByIdConversationIdIn(List<Long> conversationIds);
+
+
 }

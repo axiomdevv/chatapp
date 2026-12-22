@@ -2,11 +2,14 @@ package com.axiomdevv.chatapp.conversations;
 
 import com.axiomdevv.chatapp.users.UserNotFoundException;
 import com.axiomdevv.chatapp.users.UserService;
+import com.axiomdevv.chatapp.users.UserSummary;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class ConversationService {
@@ -51,5 +54,43 @@ public class ConversationService {
 
     private ConversationResponse toResponse( Conversation conversation){
         return new ConversationResponse(conversation.getId() , conversation.getType() , conversation.getCreatedAt());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ConversationSummary> findMyConversations(Long myId){
+        List<Long> conversationIds = conversationMemberRepository.findByIdUserId(myId)
+                .stream()
+                .map(member -> member.getId().conversationId())
+                .toList();
+
+        if (conversationIds.isEmpty()) return List.of();
+
+        Map<Long, Long> otherUserByConversation = conversationMemberRepository.findByIdConversationIdIn(conversationIds)
+                .stream()
+                .filter(member -> !member.getId().userId().equals(myId))
+                .collect(
+                Collectors.toMap(
+                        member -> member.getId().conversationId(),
+                        member -> member.getId().userId())
+        );
+
+        Map<Long, String> usernames = userService.findSummariesByIds(otherUserByConversation.values())
+               .stream()
+               .collect(
+                       Collectors.toMap(UserSummary::id,
+                               UserSummary::username)
+               );
+
+        List<Conversation> conversationsSorted = conversationRepository.findByIdInOrderByCreatedAtDesc(conversationIds);
+
+        return conversationsSorted
+                .stream()
+                .map(conversation -> new ConversationSummary(
+                        conversation.getId(),
+                        conversation.getType(),
+                        usernames.get(otherUserByConversation.get(conversation.getId())),
+                        conversation.getCreatedAt()
+                ))
+                .toList();
     }
 }
