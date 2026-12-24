@@ -11,8 +11,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -147,6 +149,63 @@ class ConversationControllerTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    // ---- test conversations ----
+
+    @Test
+    void myConversationsWithoutTokenReturns401() throws Exception {
+        mockMvc.perform(get("/api/conversations"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void myConversationsIsEmptyForANewUser() throws Exception {
+        Account naystar = registerAndLogin("naystar");
+        mockMvc.perform(get("/api/conversations")
+                .header("Authorization", "Bearer " + naystar.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$",hasSize(0)));
+    }
+
+    @Test
+    void titleIsTheOtherUsersNameFromBothSides() throws Exception {
+        Account naystar = registerAndLogin("naystar");
+        Account ratsyan = registerAndLogin("ratsyan");
+
+        startDirect(naystar,ratsyan.id());
+
+        myConversations(naystar).andExpect(jsonPath("$",hasSize(1)))
+                        .andExpect(jsonPath("$[0].title",is("ratsyan")));
+        myConversations(ratsyan).andExpect(jsonPath("$[0].title",is("naystar")));
+
+    }
+
+    @Test
+    void myConversationsAreNewestFirst() throws Exception {
+        Account naystar = registerAndLogin("naystar");
+        Account john = registerAndLogin("john");
+        Account helga = registerAndLogin("helga");
+
+        startDirect(naystar,john.id());
+        startDirect(naystar,helga.id());
+
+        myConversations(naystar).andExpect(jsonPath("$",hasSize(2)))
+                .andExpect(jsonPath("$[0].title",is("helga")))
+                .andExpect(jsonPath("$[1].title",is("john")));
+    }
+
+    @Test
+    void myConversationsDoesNotShowOtherPeoplesChats() throws Exception {
+        Account naystar = registerAndLogin("naystar");
+        Account john = registerAndLogin("john");
+        Account helga = registerAndLogin("helga");
+
+        startDirect(john,helga.id()).andExpect(status().isOk());
+
+        myConversations(naystar)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$",hasSize(0)));
+    }
+
     // ---------- helpers ----------
 
     private ResultActions startDirect(Account me, Long otherUserId) throws Exception {
@@ -160,6 +219,11 @@ class ConversationControllerTest {
         String body = result.andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(body, "$.id")).longValue();
+    }
+
+    private ResultActions myConversations(Account me) throws Exception {
+        return mockMvc.perform(get("/api/conversations")
+                .header("Authorization", "Bearer " + me.token()));
     }
 
     private Account registerAndLogin(String username) throws Exception {

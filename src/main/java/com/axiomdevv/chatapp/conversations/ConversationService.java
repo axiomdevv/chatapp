@@ -3,6 +3,7 @@ package com.axiomdevv.chatapp.conversations;
 import com.axiomdevv.chatapp.users.UserNotFoundException;
 import com.axiomdevv.chatapp.users.UserService;
 import com.axiomdevv.chatapp.users.UserSummary;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,8 +42,16 @@ public class ConversationService {
             return toResponse(conversationRepository.findById(existingId.get()).orElseThrow());
         }
 
-        Conversation conversation = new Conversation(ConversationType.DIRECT);
-        conversationRepository.saveAndFlush(conversation);
+        String directKey = myId < otherUserId ? ( myId + "_" + otherUserId) : (otherUserId  + "_" + myId) ;
+
+        Conversation conversation = null;
+        conversation = new Conversation(ConversationType.DIRECT,directKey);
+
+        try {
+            conversationRepository.saveAndFlush(conversation);
+        } catch (DataIntegrityViolationException e) {
+            throw new ChatAlreadyExistsException() ;
+        }
 
         ConversationMember conversationMember1 =  new ConversationMember(conversation.getId(),myId);
         ConversationMember conversationMember2 =  new ConversationMember(conversation.getId(),otherUserId);

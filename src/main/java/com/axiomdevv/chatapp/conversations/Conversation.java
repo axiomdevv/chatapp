@@ -26,8 +26,12 @@ public class Conversation {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    public Conversation(ConversationType conversationType){
+    @Column(updatable = false)
+    private String directKey;
+
+    public Conversation(ConversationType conversationType,String directKey){
         this.type = conversationType;
+        this.directKey = directKey;
     }
 
 
