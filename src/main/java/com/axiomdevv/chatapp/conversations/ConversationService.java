@@ -102,4 +102,9 @@ public class ConversationService {
                 ))
                 .toList();
     }
+
+    @Transactional(readOnly = true)
+    public boolean isMember(Long conversationId ,Long userId){
+        return conversationMemberRepository.existsById(new ConversationMemberId(conversationId,userId));
+    }
 }
