@@ -5,6 +5,8 @@ import com.axiomdevv.chatapp.conversations.ConversationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 public class MessageService {
     private final MessageRepository messageRepository;
@@ -23,6 +25,17 @@ public class MessageService {
         Message messageSaved = messageRepository.save(new Message(conversationId,myId,content));
 
         return toResponse(messageSaved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MessageResponse> findLatest(Long myId , Long conversationId){
+        if (!conversationService.isMember(conversationId,myId)){
+            throw new ConversationNotFoundException(conversationId);
+        }
+        return messageRepository.findTop50ByConversationIdOrderByIdDesc(conversationId)
+                .stream()
+                .map(message -> toResponse(message))
+                .toList();
     }
 
     private MessageResponse toResponse(Message message){
