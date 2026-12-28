@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -67,6 +68,37 @@ class MessageControllerTest {
 
         send(jack,chatId,"Not allowed")
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void readReturnNewestFirst() throws Exception {
+        Account john = registerAndLogin("John");
+        Account sara = registerAndLogin("Sara");
+
+        Long chatId = startChat(john , sara);
+
+        send(john,chatId,"First");
+        send(sara,chatId,"Second");
+
+        read(john , chatId)
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].content", is("Second")))
+                .andExpect(jsonPath("$[1].content", is("First")));
+    }
+
+    @Test
+    void readSomeoneElsesChatReturn404() throws Exception {
+        Account john = registerAndLogin("John");
+        Account sara = registerAndLogin("Sara");
+        Account jack = registerAndLogin("Jack");
+
+        Long chatId = startChat(john , sara);
+
+        send(john , chatId , "Hello sara! How you doing");
+
+        read(jack,chatId)
+                .andExpect(status().isNotFound());
+
     }
 
 
@@ -132,6 +164,13 @@ class MessageControllerTest {
                                     "content": "%s"
                                 }
                                 """.formatted(content))
+        );
+    }
+
+    private ResultActions read(Account myAccount , Long conversationId) throws Exception {
+        return mockMvc.perform(
+                get("/api/conversations/" + conversationId + "/messages")
+                        .header("Authorization" , "Bearer " + myAccount.token())
         );
     }
 }
