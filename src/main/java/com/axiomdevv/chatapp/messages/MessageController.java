@@ -23,7 +23,7 @@ public class MessageController {
     }
 
     @GetMapping
-    public List<MessageResponse> latestMessages(Authentication auth,@PathVariable Long conversationId){
-        return messageService.findLatest(Long.valueOf(auth.getName()),conversationId);
+    public List<MessageResponse> latestMessages(Authentication auth,@PathVariable Long conversationId,@RequestParam(required = false) Long before){
+        return messageService.findLatest(Long.valueOf(auth.getName()),conversationId , before);
     }
 }

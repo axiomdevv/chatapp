@@ -101,6 +101,32 @@ class MessageControllerTest {
 
     }
 
+    @Test
+    void readBeforeReturnsOnlyOlderMessages() throws Exception {
+        Account john = registerAndLogin("John");
+        Account sara = registerAndLogin("Sara");
+
+        Long chatId = startChat(john , sara);
+
+        send(john , chatId , "First");
+        send(john , chatId , "Second");
+
+        String third = send(john, chatId, "Third")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        Long thirdId = ((Number) JsonPath.read(third, "$.id")).longValue();
+
+        read(john , chatId).andExpect(jsonPath("$" , hasSize(3)));
+
+        readBefore(john , chatId , thirdId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$" , hasSize(2)))
+                .andExpect(jsonPath("$[0].content", is("Second")))
+                .andExpect(jsonPath("$[1].content", is("First")));
+
+    }
+
 
 
 // ---- Helpers to register,login,start a chat and send messages ----
@@ -171,6 +197,14 @@ class MessageControllerTest {
         return mockMvc.perform(
                 get("/api/conversations/" + conversationId + "/messages")
                         .header("Authorization" , "Bearer " + myAccount.token())
+        );
+    }
+
+    private ResultActions readBefore(Account myAccount, Long conversationId, Long before) throws Exception {
+        return mockMvc.perform(
+                get("/api/conversations/" + conversationId + "/messages")
+                        .header("Authorization" , "Bearer " + myAccount.token())
+                        .param("before" , before.toString())
         );
     }
 }

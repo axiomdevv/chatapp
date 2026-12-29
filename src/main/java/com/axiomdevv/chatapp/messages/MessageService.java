@@ -28,11 +28,19 @@ public class MessageService {
     }
 
     @Transactional(readOnly = true)
-    public List<MessageResponse> findLatest(Long myId , Long conversationId){
+    public List<MessageResponse> findLatest(Long myId , Long conversationId,Long before){
         if (!conversationService.isMember(conversationId,myId)){
             throw new ConversationNotFoundException(conversationId);
         }
-        return messageRepository.findTop50ByConversationIdOrderByIdDesc(conversationId)
+
+        List<Message> messages;
+        if(before != null){
+            messages = messageRepository.findTop50ByConversationIdAndIdLessThanOrderByIdDesc(conversationId,before);
+        }else{
+            messages = messageRepository.findTop50ByConversationIdOrderByIdDesc(conversationId);
+        }
+
+        return messages
                 .stream()
                 .map(message -> toResponse(message))
                 .toList();
