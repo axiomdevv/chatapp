@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chat app</title>
+    <link rel="icon" href="data:,">
+    <style>
+        :root {
+            --ground: #e9edf5; --panel: #ffffff; --ink: #18203a; --muted: #5a6480;
+            --line: #d3d9e6; --accent: #2b3fc4; --accent-ink: #ffffff; --soft: #dfe4f8; --bad: #b3261e;
+        }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; height: 100dvh; background: var(--ground); color: var(--ink);
+            font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
+        button, input, textarea { font: inherit; color: inherit; }
+        button { cursor: pointer; border: 0; border-radius: 8px; padding: 10px 14px; background: var(--soft); }
+        button:hover { filter: brightness(.96); }
+        button:disabled { opacity: .5; cursor: default; }
+        button.main { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+        input, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+        :focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+        .muted { color: var(--muted); font-size: 14px; }
+        .error { color: var(--bad); white-space: pre-line; margin: 0; }
+
+        /* log in / register */
+        #auth { max-width: 380px; margin: 0 auto; padding: 12vh 20px 20px; }
+        #auth h1 { margin: 0 0 20px; font-size: 32px; letter-spacing: -.02em; }
+        #auth form { display: grid; gap: 14px; }
+        #auth label { display: grid; gap: 4px; font-weight: 600; }
+        #auth input { font-weight: 400; }
+        #auth .switch { margin-top: 16px; background: none; padding: 6px 0; color: var(--accent); text-decoration: underline; }
+
+        /* chats + open chat */
+        #app { display: grid; grid-template-columns: 320px 1fr; height: 100%; }
+        aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
+        .top { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+        .top strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+        .search { padding: 12px 16px; }
+        .list { flex: 1; overflow-y: auto; padding: 0 8px 12px; }
+        .list h2 { margin: 10px 8px 4px; font-size: 14px; color: var(--muted); font-weight: 600; }
+        .list p { margin: 6px 8px; }
+        .item { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%;
+            padding: 12px 10px; background: none; text-align: left; }
+        .item span:first-child { overflow: hidden; text-overflow: ellipsis; }
+        .item:hover { background: var(--ground); filter: none; }
+        .item.open { background: var(--soft); font-weight: 600; }
+        main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+        main .top { background: var(--panel); }
+        #back { display: none; }
+        #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 6px; }
+        #older { align-self: center; margin-bottom: 10px; flex: none; }
+        .bubble { max-width: min(75%, 560px); padding: 8px 12px; border-radius: 14px; align-self: flex-start;
+            background: var(--panel); overflow-wrap: anywhere; white-space: pre-wrap; flex: none; }
+        .bubble.mine { align-self: flex-end; background: var(--accent); color: var(--accent-ink); }
+        .bubble time { display: block; font-size: 12px; opacity: .75; text-align: right; }
+        .center { margin: auto; text-align: center; padding: 20px; }
+        #sendForm { display: flex; gap: 10px; padding: 14px 16px; background: var(--panel); border-top: 1px solid var(--line); }
+        #sendForm textarea { resize: none; height: 46px; }
+        #chatError { padding: 8px 16px; background: var(--panel); }
+        #chatError:empty { display: none; }
+
+        @media (max-width: 720px) {
+            #app { grid-template-columns: 1fr; }
+            #app.chat-open aside, #app:not(.chat-open) main { display: none; }
+            #back { display: block; }
+        }
+    </style>
+</head>
+<body>
+
+<section id="auth">
+    <h1 id="authTitle">Log in</h1>
+    <form id="authForm">
+        <label>Username <input id="username" autocomplete="username" required></label>
+        <label id="emailRow" hidden>Email <input id="email" type="email" autocomplete="email"></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+        <button class="main" id="authButton">Log in</button>
+        <p class="error" id="authError" role="alert"></p>
+    </form>
+    <button class="switch" id="authSwitch">Create an account</button>
+</section>
+
+<section id="app" hidden>
+    <aside>
+        <div class="top"><strong id="myName"></strong><button id="logout">Log out</button></div>
+        <div class="search"><input id="search" placeholder="Find someone by username" aria-label="Find someone by username"></div>
+        <div class="list" id="list"></div>
+    </aside>
+    <main>
+        <div class="top" id="chatTop" hidden>
+            <button id="back">Back</button>
+            <strong id="chatTitle"></strong>
+            <button id="refresh">Check for new messages</button>
+        </div>
+        <div id="messages"><p class="center muted">Choose a chat, or search for someone to start one.</p></div>
+        <p class="error" id="chatError" role="alert"></p>
+        <form id="sendForm" hidden>
+            <textarea id="content" maxlength="4000" placeholder="Write a message" aria-label="Message"></textarea>
+            <button class="main">Send</button>
+        </form>
+    </main>
+</section>
+
+<script>
+    const $ = id => document.getElementById(id);
+    const PAGE_SIZE = 50;                 // the same 50 as findTop50By... in MessageRepository
+
+    // sessionStorage belongs to ONE tab, so two tabs can be logged in as two different users.
+    let token = sessionStorage.getItem('token');
+    let me = null;                        // { id, username, email }
+    let chats = [];
+    let openChat = null;                  // the chat on the right side
+    let messages = [];                    // its messages, oldest first
+    let hasOlder = false;
+    let registering = false;
+
+    // ---------- talking to the backend ----------
+
+    /** Sends one request, like Postman does, and returns the JSON answer. */
+    async function api(method, url, body) {
+        const headers = {};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        if (body) headers['Content-Type'] = 'application/json';
+
+        let response;
+        try {
+            response = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+        } catch {
+            throw new Error("Can't reach the server. Is the app running?");
+        }
+        const text = await response.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
+
+        if (response.ok) return data;
+
+        if (response.status === 401 && token) {       // the token expired after 1 hour
+            logout();
+            throw new Error('Your session has ended. Please log in again.');
+        }
+        // Your ProblemDetail: "errors" (validation) or "detail" (everything else)
+        const fields = data && data.errors ? Object.values(data.errors).join('\n') : '';
+        throw new Error(fields || (data && data.detail) || 'Error ' + response.status);
+    }
+
+    // ---------- log in / register ----------
+
+    function showAuth(register) {
+        registering = register;
+        $('authTitle').textContent = $('authButton').textContent = register ? 'Create an account' : 'Log in';
+        $('authSwitch').textContent = register ? 'I already have an account' : 'Create an account';
+        $('emailRow').hidden = !register;
+        $('email').required = register;
+        $('password').autocomplete = register ? 'new-password' : 'current-password';
+        $('authError').textContent = '';
+    }
+
+    $('authSwitch').onclick = () => showAuth(!registering);
+
+    $('authForm').onsubmit = async event => {
+        event.preventDefault();
+        $('authError').textContent = '';
+        $('authButton').disabled = true;
+        const username = $('username').value.trim(), password = $('password').value;
+        try {
+            if (registering) await api('POST', '/api/auth/register', { username, email: $('email').value.trim(), password });
+            const login = await api('POST', '/api/auth/login', { username, password });
+            token = login.token;
+            sessionStorage.setItem('token', token);
+            $('password').value = '';
+            await start();
+        } catch (error) {
+            $('authError').textContent = error.message;
+        } finally {
+            $('authButton').disabled = false;
+        }
+    };
+
+    function logout() {
+        sessionStorage.removeItem('token');
+        token = null; me = null; chats = []; messages = [];
+        closeChat();
+        $('search').value = '';
+        $('app').hidden = true;
+        $('auth').hidden = false;
+        showAuth(false);
+    }
+    $('logout').onclick = logout;
+
+    async function start() {
+        me = await api('GET', '/api/users/me');
+        $('myName').textContent = me.username;
+        $('auth').hidden = true;
+        $('app').hidden = false;
+        await loadChats();
+    }
+
+    // ---------- left side: chats and search ----------
+
+    async function loadChats() {
+        chats = await api('GET', '/api/conversations');
+        if (!$('search').value.trim()) showChats();
+    }
+
+    function item(label, note, onclick, isOpen) {
+        const button = document.createElement('button');
+        button.className = 'item' + (isOpen ? ' open' : '');
+        const name = document.createElement('span');
+        name.textContent = label;           // textContent, never innerHTML: a username or a message can't inject code
+        const small = document.createElement('span');
+        small.className = 'muted';
+        small.textContent = note;
+        button.append(name, small);
+        button.onclick = onclick;
+        return button;
+    }
+
+    function fillList(title, items, emptyText) {
+        const heading = document.createElement('h2');
+        heading.textContent = title;
+        if (!items.length) {
+            const empty = document.createElement('p');
+            empty.className = 'muted';
+            empty.textContent = emptyText;
+            items = [empty];
+        }
+        $('list').replaceChildren(heading, ...items);
+    }
+
+    function showChats() {
+        fillList('Chats',
+            chats.map(chat => item(chat.title, 'chat ' + chat.id, () => showChat(chat), openChat && openChat.id === chat.id)),
+            'No chats yet. Search for someone above.');
+    }
+
+    let searchTimer;
+    $('search').oninput = () => {
+        clearTimeout(searchTimer);
+        const query = $('search').value.trim();
+        if (!query) return showChats();
+        if (query.length < 2) return fillList('People', [], 'Type at least 2 letters.');
+        searchTimer = setTimeout(async () => {        // wait until you stop typing
+            try {
+                const users = await api('GET', '/api/users?query=' + encodeURIComponent(query));
+                if ($('search').value.trim() !== query) return;       // you typed something else meanwhile
+                fillList('People',
+                    users.filter(user => user.id !== me.id).map(user => item(user.username, 'user ' + user.id, () => startChat(user))),
+                    'Nobody found.');
+            } catch (error) {
+                if (me) fillList('People', [], error.message); else $('authError').textContent = error.message;
+            }
+        }, 300);
+    };
+
+    async function startChat(user) {
+        await showingErrors(async () => {
+            const chat = await api('POST', '/api/conversations/direct', { userId: user.id });
+            $('search').value = '';
+            await loadChats();
+            await showChat(chats.find(c => c.id === chat.id) || { id: chat.id, title: user.username });
+        });
+    }
+
+    // ---------- right side: the open chat ----------
+
+    /** Runs something and shows its error, in the chat or on the log in screen. */
+    async function showingErrors(action) {
+        $('chatError').textContent = '';
+        try { await action(); }
+        catch (error) { $(me ? 'chatError' : 'authError').textContent = error.message; }
+    }
+
+    const messagesUrl = chat => '/api/conversations/' + chat.id + '/messages';
+
+    async function showChat(chat) {
+        openChat = chat;
+        messages = []; hasOlder = false;
+        $('app').classList.add('chat-open');
+        $('chatTop').hidden = $('sendForm').hidden = false;
+        $('chatTitle').textContent = chat.title;
+        $('messages').replaceChildren();
+        if (!$('search').value.trim()) showChats();
+        await refresh();
+        $('content').focus();
+    }
+
+    function closeChat() {
+        openChat = null;
+        $('app').classList.remove('chat-open');
+        $('chatTop').hidden = $('sendForm').hidden = true;
+        $('chatError').textContent = '';
+        const hint = document.createElement('p');
+        hint.className = 'center muted';
+        hint.textContent = 'Choose a chat, or search for someone to start one.';
+        $('messages').replaceChildren(hint);
+    }
+    $('back').onclick = () => { closeChat(); showChats(); };
+
+    /** GET .../messages : the latest 50 */
+    function refresh() {
+        return showingErrors(async () => {
+            const chat = openChat;
+            const latest = await api('GET', messagesUrl(chat));
+            if (openChat !== chat) return;              // you opened another chat meanwhile
+            hasOlder = latest.length === PAGE_SIZE;
+            messages = latest.reverse();                // the API gives newest first, a screen shows newest last
+            drawMessages();
+            $('messages').scrollTop = $('messages').scrollHeight;
+        });
+    }
+    $('refresh').onclick = refresh;
+
+    /** GET .../messages?before=<oldest id on the screen> */
+    function loadOlder() {
+        return showingErrors(async () => {
+            const chat = openChat;
+            const older = await api('GET', messagesUrl(chat) + '?before=' + messages[0].id);
+            if (openChat !== chat) return;
+            hasOlder = older.length === PAGE_SIZE;
+            messages = [...older.reverse(), ...messages];
+            const box = $('messages'), fromBottom = box.scrollHeight - box.scrollTop;
+            drawMessages();
+            box.scrollTop = box.scrollHeight - fromBottom;        // stay on the message you were reading
+        });
+    }
+
+    /** POST .../messages */
+    $('sendForm').onsubmit = event => {
+        event.preventDefault();
+        const content = $('content').value;
+        if (!content.trim()) return;
+        const chat = openChat;
+        $('content').value = '';
+        showingErrors(async () => {
+            try {
+                const sent = await api('POST', messagesUrl(chat), { content });
+                if (openChat !== chat) return;
+                messages.push(sent);
+                drawMessages();
+                $('messages').scrollTop = $('messages').scrollHeight;
+            } catch (error) {
+                if (openChat === chat && !$('content').value) $('content').value = content;   // don't lose what you wrote
+                throw error;
+            }
+        });
+    };
+    $('content').onkeydown = event => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+            event.preventDefault();
+            $('sendForm').requestSubmit();
+        }
+    };
+
+    function drawMessages() {
+        const parts = [];
+        if (hasOlder) {
+            const button = document.createElement('button');
+            button.id = 'older';
+            button.textContent = 'Load older messages';
+            button.onclick = () => { button.disabled = true; loadOlder().finally(() => button.disabled = false); };
+            parts.push(button);
+        }
+        for (const message of messages) {
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble' + (message.senderId === me.id ? ' mine' : '');   // mine on the right
+            bubble.textContent = message.content;
+            const time = document.createElement('time');
+            time.dateTime = message.createdAt;
+            time.textContent = new Date(message.createdAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+            bubble.append(time);
+            parts.push(bubble);
+        }
+        if (!messages.length) {
+            const empty = document.createElement('p');
+            empty.className = 'center muted';
+            empty.textContent = 'No messages yet. Say salam!';
+            parts.push(empty);
+        }
+        $('messages').replaceChildren(...parts);
+    }
+
+    // ---------- when the page opens ----------
+
+    if (token) start().catch(error => { if (token) logout(); $('authError').textContent = error.message; });
+</script>
+</body>
+</html>
